@@ -1,0 +1,18 @@
+# Upload only what is listed here. Everything else (readings, notes, licensed data) stays private.
+*
+!.gitignore
+!README.md
+!code/
+!code/*.R
+!results/
+!results/*.csv
+!report/
+!report/make_report.py
+!report/Private_Investment_Report.docx
+!report/fig*.png
+!data/
+!data/rbi/
+!data/rbi/*.XLSX
+!data/rbi/*.pdf
+# identical second download of Table 138
+data/rbi/*(1)*
