@@ -24,5 +24,10 @@ Rscript code/02_panel.R
 Rscript code/check_panel.R
 Rscript code/03_models.R
 Rscript code/04_checks.R
+Rscript code/05_mundlak.R
 python report/make_report.py
 ```
+
+`code/demo.R` is a short class demo (main model, then two state clusters). Run it after `03_models.R`.
+
+`data/rbi/` also holds Table 168 (state own tax revenue), added for a planned extra cause; the code does not use it yet.

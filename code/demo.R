@@ -1,37 +1,32 @@
-# Demo for class: runs the main model live and shows the results.
-# Run from the project folder (in RStudio: Session > Set Working Directory > To Project/Source File location's parent).
-# Needs the panel made by 01_cmie.R and 02_panel.R, and results/fe_results.csv from 03_models.R.
+# What drives private investment in Indian states?
+# Part 1: our original model on all 19 states. Part 2: the same model on two clusters of states.
+# Run: setwd() to the project folder, then source("code/demo.R")
+# Strict p = wild cluster bootstrap by state (9,999 draws). * = significant at 10%, ** = at 5%.
 suppressMessages(library(fixest))
+suppressWarnings(invisible(capture.output(source("code/03_models.R"))))   # our original code: builds the data (main) and the strict test wild()
 
-# 1. The data: 19 major states, private investment completed (% of GSDP)
-p <- read.csv(file.path(Sys.getenv("USERPROFILE", Sys.getenv("HOME")), "cmie_data", "panel.csv"))
-x <- c(capex = "Government capital spending (% GSDP)", deficit = "Fiscal deficit (% GSDP)",
-  credit = "Bank credit (% GSDP)", size = "Economy size (log real GSDP)",
-  growth = "Economy growth (%)", power = "Power per person (log)",
-  road = "Road density (log)", wage = "Factory pay per person (log)",
-  prod = "Factory value added per person (log)")
-lag <- p[c("state", "year", names(x))]
-lag$year <- lag$year + 1                      # causes from last year explain this year's investment
-d <- merge(p[p$main19, c("state", "year", "invest")], lag, by = c("state", "year"))
-cat("Data points:", nrow(d), "| states:", length(unique(d$state)), "| years:",
-  min(d$year), "to", max(d$year), "\n\n")
-print(summary(d[c("invest", names(x))]))
+causes <- c("capex", "deficit", "credit", "size", "growth", "power", "road", "wage", "prod")
+model <- invest ~ capex + deficit + credit + size + growth + power + road + wage + prod | state + year
+data19 <- main[complete.cases(main[c("invest", causes)]), ]
 
-# 2. The main model: two-way fixed effects (state and year), standard errors clustered by state
-m <- feols(as.formula(paste("invest ~", paste(names(x), collapse = " + "), "| state + year")),
-  d, cluster = ~state)
-etable(m, dict = x)
+results <- function(data) {
+  fit <- feols(model, data = data, cluster = ~state)            # state and year fixed effects, errors clustered by state
+  p <- wild(data$invest, as.matrix(data[causes]), data$state, data$year)$table[, 3]
+  cat(length(unique(data$state)), "states,", nobs(fit), "data points\n")
+  print(data.frame(factor = x[causes], coef = round(coef(fit)[causes], 3), std_error = round(se(fit)[causes], 3),
+    strict_p = round(p, 3), sig = ifelse(p < 0.05, "**", ifelse(p < 0.10, "*", ""))), row.names = FALSE)
+}
 
-# 3. Ranking of the causes (wild bootstrap p-values saved by 03_models.R, 9,999 draws)
-r <- read.csv("results/fe_results.csv")
-r <- r[r$test == "main: 19 states", ]
-stopifnot(isTRUE(all.equal(r$coef, unname(coef(m)[r$variable]), tolerance = 1e-6)))  # saved = live
-cat("\nRanking (effect = change in investment, % GSDP, for a 1 SD change in the cause)\n")
-print(data.frame(rank = r$rank, cause = r$cause, effect = round(r$effect, 3),
-  p_wild = round(r$p_wild, 3), significant_5pct = ifelse(r$p_wild < 0.05, "yes", "")), row.names = FALSE)
+cat("\n========== PART 1: ORIGINAL MODEL, ALL 19 STATES ==========\n")
+results(data19)
 
-# 4. Charts
-avg <- aggregate(invest ~ year, p[p$main19, ], mean)
-plot(avg$year, avg$invest, type = "b", pch = 19, xlab = "Year (2004 = 2004-05)",
-  ylab = "Private investment completed (% GSDP)", main = "Average across 19 states")
-coefplot(m, dict = x, main = "Effect of each cause (95% clustered intervals)")
+cat("\n========== PART 2: CLUSTERS BY SIZE AND REGION ==========\n")
+cat("Only 4 states per cluster, so the p-values are rough: a first look, not proof.\n")
+cluster1 <- c("Gujarat", "Maharashtra", "Karnataka", "Tamil Nadu")
+cluster2 <- c("Rajasthan", "Uttar Pradesh", "Andhra Pradesh", "Odisha")   # Andhra Pradesh includes Telangana
+
+cat("\n--- Cluster 1: Gujarat, Maharashtra, Karnataka, Tamil Nadu\n")
+results(data19[data19$state %in% cluster1, ])
+
+cat("\n--- Cluster 2: Rajasthan, Uttar Pradesh, Andhra Pradesh (with Telangana), Odisha\n")
+results(data19[data19$state %in% cluster2, ])

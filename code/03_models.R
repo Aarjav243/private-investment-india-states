@@ -13,8 +13,7 @@ d <- merge(p[c("state", "year", "main19", "invest", "loginvest", "factory")], la
   by = c("state", "year"))
 
 # Wild cluster bootstrap p-values (null imposed, Webb weights), on fixed-effect-demeaned data.
-wild <- function(y, X, state, year, B = 9999) {
-  fe <- data.frame(state, year)
+wild <- function(y, X, state, year, B = 9999, fe = data.frame(state, year)) {
   Z <- demean(cbind(y, X), fe, tol = 1e-10)
   yd <- Z[, 1]
   Xd <- Z[, -1, drop = FALSE]
